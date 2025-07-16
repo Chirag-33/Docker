@@ -1,0 +1,191 @@
+Steps to create a Docker fike 
+# Use official Python image
+FROM python:3.11
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONUNBUFFERED 1
+
+# Set work directory
+WORKDIR /code
+
+# Install dependencies
+COPY requirements.txt /code/
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy project files
+COPY . /code/
+
+# Run the Django development server
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+Mainly you will use this files as requirements.py is widely used but just in case if you are using pipenv use this 
+# Use official Python base image
+FROM python:3.11
+
+# Set environment variables
+ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONUNBUFFERED 1
+
+# Set working directory inside the container
+WORKDIR /code
+
+# Install pipenv
+RUN pip install pipenv
+
+# Copy Pipenv files into the container
+COPY Pipfile Pipfile.lock /code/
+
+# Install dependencies using pipenv into the system Python environment
+RUN pipenv install --system --deploy
+
+# Copy the rest of the project files
+COPY . /code/
+
+# Run Django development server
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+
+--------------------------------------------------------------------------------------------------------------------------------------
+
+dockerignore file its optional but can create it 
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+env/
+*.sqlite3
+
+--------------------------------------------------------------------------------------------------------------------------------------
+command to run build docker build -t mydjangoapp .
+
+--------------------------------------------------------------------------------------------------------------------------------------
+✅ FROM python:3.11
+What it does: Uses the official Python 3.11 image from Docker Hub as the base.
+
+Why: So your app runs in an environment that already has Python installed.
+
+✅ ENV PYTHONDONTWRITEBYTECODE 1
+What it does: Prevents Python from creating .pyc files (compiled versions of Python files).
+
+Why: Keeps the Docker image cleaner.
+
+✅ ENV PYTHONUNBUFFERED 1
+What it does: Ensures logs are output directly to the terminal (no buffering).
+
+Why: Makes it easier to see logs in real time.
+
+✅ WORKDIR /code
+What it does: Sets /code as the working directory inside the container.
+
+Why: All the following commands will run from this folder.
+
+✅ COPY requirements.txt /code/
+What it does: Copies your requirements.txt file (a list of Python dependencies) into the container.
+
+Why: So the container knows what packages to install.
+
+✅ RUN pip install --no-cache-dir -r requirements.txt
+What it does: Installs the Python packages listed in requirements.txt.
+
+--------------------------------------------------------------------------------------------------------------------------------------
+in depth about 
+What are .pyc files?
+You asked: What are these .pyc files and what happens if we disable them?
+
+.pyc files are compiled Python bytecode files that Python creates automatically to make future runs of the program faster.
+
+Example: If you have a file example.py, Python might create a file called __pycache__/example.cpython-311.pyc when you run it.
+
+They're not harmful, but sometimes you don’t want them (e.g. in Docker images or source control).
+
+✅ ENV PYTHONDONTWRITEBYTECODE 1 disables creation of .pyc files to keep things clean.
+❌ If you don’t include it, Python will still work normally — just with .pyc files created.
+
+Why: Prepares the container to run your app.
+
+✅ COPY . /code/
+What it does: Copies all your project files into the container.
+
+Why: Your app needs its code inside the container to run.
+
+✅ CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+What it does: Tells Docker to run the Django development server when the container starts.
+
+Why: This starts your web application at http://localhost:8000.
+
+And when it comes to WORKDIR you will basically create the docker file inside of Django or any other project so copy basically makes a folder which copies all the files from your ptoject for containerzation 
+
+--------------------------------------------------------------------------------------------------------------------------------------
+About the flag of --system and --deploy when using pipenv 
+--system
+✅ "Install dependencies into the system Python environment, not a virtual environment"
+
+Inside Docker, there's no need for virtual environments, because the whole container is already isolated. So this flag makes sure all packages go into the container's system-level Python (which is fine and good in Docker).
+
+💡 Without --system, Pipenv will try to make a virtual environment inside Docker, which is unnecessary and can cause weird behavior.
+
+2. --deploy
+✅ "Only install if the Pipfile.lock is present and matches the Pipfile exactly"
+
+This is a safety feature used in production and Docker:
+
+If your lock file (Pipfile.lock) doesn’t match the declared dependencies in Pipfile, the install will fail.
+
+This makes your builds more predictable and avoids “it works on my machine” bugs
+
+--------------------------------------------------------------------------------------------------------------------------------------
+Why is it split like this?
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+This is Docker's preferred “exec form” for commands:
+
+It's written as a JSON array: each item is a separate command-line argument
+
+Docker does not start a shell like Bash, so it's safer and more portable
+
+It avoids shell quoting problems or signal-handling issues
+
+--------------------------------------------------------------------------------------------------------------------------------------
+🌐 Why 0.0.0.0:8000?
+This is very important for Docker:
+
+0.0.0.0 means: “listen on all network interfaces, not just localhost”
+
+This allows external access to your app (e.g. from your browser, through Docker port mapping)
+
+Port 8000 is Django's default development port
+
+--------------------------------------------------------------------------------------------------------------------------------------
+ Is it necessary to write everything in caps like FROM python?
+✅ Short Answer:
+No, it's not strictly necessary — but it's recommended for Docker keywords.
+
+🔤 What needs to be in uppercase?
+Dockerfile instructions/keywords like:
+
+sql
+Copy
+Edit
+FROM
+WORKDIR
+COPY
+RUN
+CMD
+ENV
+EXPOSE
+ENTRYPOINT
+🔸 These are case-insensitive, so technically you could write them in lowercase, like:
+
+dockerfile
+Copy
+Edit
+from python:3.11
+copy . .
+run python manage.py runserver
+✅ This will still work, because Docker treats FROM, from, FrOm, etc., the same way.
+
+🧠 But why write them in all caps?
+✅ Convention — It’s a widely followed standard in the Docker community.
+
+✅ Readability — Makes instructions easier to spot quickly (vs lowercase commands and paths).
+
+✅ Best practice — Most tools/editors (like VS Code) highlight Docker keywords only if they're capitalized.
