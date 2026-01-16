@@ -1,0 +1,60 @@
+ok  1)Docker images - Docker images are immutable meaning they cant be change after creation every time we make any change and run the image a new image is running not the old one and its not possible to edit the old image . thats why images stack and you have to delete it to release the space . and images are result of layer ever single line change in Docker file creates a layer and layers are read only . so for example if i say from python 3.11 slim and run the image a layer is created then if i add one more line copy .. one more layer is created if i remove copy .. one more layer is created .This is how images are created 
+
+ 2)Docker container - images are like blue print where as the container is the one that runs it has process inside it it also carry data as long as it running . container are created using images all the container has unique id . a container also has volume and network multiple container can be created using same image . we also have to remove unused container for freeing space 
+
+ 3)Docker volume - without docker volume if the container crashes or stopped or removed all the data will vanish with it thats why we use Volume , volume stores your data and there are multiple ways to handle it inside docker . mostly use are var(i dont know the path sorry) this allow docker to handle the volume himself so that the data is guaranteed to be safe or mount by mounting you can mount your data anywhere in the the disk but it is sometime risky if path is forgot or removed unknowingly . There are more types but this one are mostly used
+
+  4)Docker Network - Docker network is the one that provides the container the ability to talk to each other . mainly a yml file is created for multiple service so that the can use the bridge network and this is the most used types . but if we have service on different container we can use host network which uses host IP to connect . there are also other types like none or overlay but there is no need to know each one of them as this 2 are only use others are for edge case 
+
+ 5)Docker hub or registry - its is a place where people publishes there own images and other people can pull them it is maintain by docker team 
+
+ 6)Docker isolation - It is a concept that how docker achieves isolation for example even though the container are running on some os there host are different each container have unique PID , ip , cpu , process 
+
+7)Ports - Docker also have ports 8000:8000 , left side is the port of host and right side is container port we use this so that our container can open that port and talk to the request coming from outer port 8000 . for example if we have a django project and in GCP vm we open a tcp port for 8000 and not open one in docker the outer traffic or request will come to GCP 8000 and GCP will redirect it to our container but as our container is 8000 port is closed it wont take the request .
+
+This are some concepts that i learned  and there are some extras as well
+Yml file is created for service like postgres , nginx , web , redis so that the service can easily talk in same network rather than making a container for each service.
+
+some commands like 
+docker pull image, docker build -t image, docker images , docker rmi image , Docker run image , docker run -d - p<host>, docker run -it image 
+
+Docker ps , docker ps -a , docker stop , docker start, docker rm , docker logs, docker exec -it , 
+
+docker volume create, docker volume ls, docker run -v volume : container path , docker volume rm name 
+
+docker network ls , docker network create name , docker run --Network name
+
+docker system prune , docker container prune , docker image prune 
+
+docker compose up , docker compose down , docker container logs , docker compose ps, docker compose exec service cmd, docker compose build -no - cache 
+
+docker inspect container , docker stats container , docker top container , docker history image.
+
+i of course dont use and know all commands but thats fine because i will eventually forget them
+
+some other topics like 
+caching - Docker build the container using caching by reading the top to bottom docker file so for making a good docker file we should keep those thigns on top that does not change much else it build everything from where it change to whole file result extra build time 
+
+multi layer (Not for me as i am currently running it small )-people uses multi layer because they dont want the most light weight image for there use case they first build a image with all libraries and using that image they make a new one for which is very light as it copies dependency from the first one
+
+docker compose up - when we run this command we execute the yml file without this command the yml file wont get executed and it is one of the most important file 
+
+i also learned about some new linux command like echo: print , ls:listing files , ls -a , ls-l,  cd : change directory , pwd : where am i , MKdir: make directory , rm : remove , cat : view file , touch : open file , 
+
+i also learned about sh files the files with these extension work as cmd or shell we use to run commands that the user have to type use exec -it in a iteractive shell rather we use sh so that it automates that part 
+
+i also learn about this 
+   env_file:
+      - .env.runtime
+    environment:
+      DB_NAME: protofab
+      DB_USER: chirag
+      DB_PASSWORD: chirag
+      DB_HOST: postgres
+      DB_PORT: 5432
+
+either you can hard code environment variable and feed docker or you can use env_file -. env.runtime to feed it env on run time meanwhile env stays on jenkins 
+
+
+Never fully trust on depends_on : postgres . becasue depends_upon only checks if the postgres container is up if its up and not initialized it will keep on throwing erorr . for that use health check and docker only understand 0 if postgres return 0 it means its successfull any other number means container is failing 
+Also never open ports for services that doesnt need internet access from outside example redis, it limits the system hacking 
