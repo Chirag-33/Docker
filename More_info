@@ -58,3 +58,165 @@ either you can hard code environment variable and feed docker or you can use env
 
 Never fully trust on depends_on : postgres . becasue depends_upon only checks if the postgres container is up if its up and not initialized it will keep on throwing erorr . for that use health check and docker only understand 0 if postgres return 0 it means its successfull any other number means container is failing 
 Also never open ports for services that doesnt need internet access from outside example redis, it limits the system hacking 
+
+ENTRYPOINT vs CMD (very important)
+
+This decides:
+
+Whether docker run image bash works
+
+Whether commands can be overridden
+
+How containers behave in CI/CD
+
+Mental model
+
+ENTRYPOINT → fixed executable
+
+CMD → default arguments
+
+Bad Dockerfiles cause:
+
+Containers that won’t start
+
+Impossible debugging
+
+2️⃣ Process model (PID 1 problem)
+
+Inside a container:
+
+Your app is PID 1
+
+Signals behave differently
+
+Zombie processes can appear
+
+This matters for:
+
+Graceful shutdown
+
+Gunicorn workers
+
+Zero-downtime deploys
+
+Solution patterns:
+
+exec form of CMD
+
+tini or --init
+
+3️⃣ Healthchecks (critical for real prod)
+
+Containers can be:
+
+“running”
+
+but app is dead
+
+Healthchecks allow:
+
+Nginx to wait
+
+Load balancers to react
+
+Jenkins to detect failure
+
+4️⃣ Restart policies
+
+Why production apps recover automatically:
+
+restart: always
+restart: unless-stopped
+
+
+Without this → manual restarts.
+
+5️⃣ Docker networking debugging
+
+You must know how to debug:
+
+DNS failures
+
+Service name resolution
+
+Port conflicts
+
+Commands:
+
+docker network inspect
+docker exec -it container sh
+ping service_name
+
+🟠 SHOULD-KNOW (Production polish)
+6️⃣ ARG vs ENV
+
+This causes silent bugs.
+
+ARG → build time
+
+ENV → runtime
+
+Wrong usage leaks secrets into images.
+
+7️⃣ .dockerignore
+
+Without it:
+
+Huge images
+
+Slow builds
+
+Cache invalidation
+
+Very important for Django projects.
+
+8️⃣ Bind mount vs volume (deep understanding)
+
+You already know basics, but also know:
+
+When bind mounts break permissions
+
+Why prod should avoid bind mounts
+
+Why dev uses them
+
+9️⃣ Logging strategy
+
+Docker does not manage logs well by default.
+
+You should know:
+
+json-file driver
+
+Log rotation
+
+Why print() is better than files in containers
+
+🟡 NICE-TO-KNOW (later)
+🔹 Multi-stage builds (you partially know)
+
+You don’t need it now, but later:
+
+Smaller images
+
+Faster deploys
+
+Better security
+
+🔹 Docker security basics
+
+Don’t run as root
+
+Read-only filesystem
+
+Minimal base images
+
+This matters in interviews.
+
+🔹 Image scanning
+
+Vulnerabilities
+
+CVEs
+
+Why slim images matter
