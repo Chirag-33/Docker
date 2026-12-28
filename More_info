@@ -1,222 +1,367 @@
-ok  1)Docker images - Docker images are immutable meaning they cant be change after creation every time we make any change and run the image a new image is running not the old one and its not possible to edit the old image . thats why images stack and you have to delete it to release the space . and images are result of layer ever single line change in Docker file creates a layer and layers are read only . so for example if i say from python 3.11 slim and run the image a layer is created then if i add one more line copy .. one more layer is created if i remove copy .. one more layer is created .This is how images are created 
+# Docker & Containers — Interview & Production Revision Notes
 
- 2)Docker container - images are like blue print where as the container is the one that runs it has process inside it it also carry data as long as it running . container are created using images all the container has unique id . a container also has volume and network multiple container can be created using same image . we also have to remove unused container for freeing space 
+A practical, GitHub-ready guide to Docker fundamentals, `Dockerfile` best practices, `docker-compose.yml` patterns for Django/FastAPI backends, production gotchas, and essential commands.
 
- 3)Docker volume - without docker volume if the container crashes or stopped or removed all the data will vanish with it thats why we use Volume , volume stores your data and there are multiple ways to handle it inside docker . mostly use are var(i dont know the path sorry) this allow docker to handle the volume himself so that the data is guaranteed to be safe or mount by mounting you can mount your data anywhere in the the disk but it is sometime risky if path is forgot or removed unknowingly . There are more types but this one are mostly used
+---
 
-  4)Docker Network - Docker network is the one that provides the container the ability to talk to each other . mainly a yml file is created for multiple service so that the can use the bridge network and this is the most used types . but if we have service on different container we can use host network which uses host IP to connect . there are also other types like none or overlay but there is no need to know each one of them as this 2 are only use others are for edge case 
+## Table of Contents
 
- 5)Docker hub or registry - its is a place where people publishes there own images and other people can pull them it is maintain by docker team 
+1. [Core Concepts (Images, Containers, Isolation, Registries)](#1-core-concepts-images-containers-isolation-registries)
+2. [Storage: Named Volumes vs. Bind Mounts](#2-storage-named-volumes-vs-bind-mounts)
+3. [Networking & Port Mapping](#3-networking--port-mapping)
+4. [Dockerfile Mastery (Caching, `ARG` vs `ENV`, `ENTRYPOINT` vs `CMD`, Multi-Stage)](#4-dockerfile-mastery)
+5. [Docker Compose & Production Reliability](#5-docker-compose--production-reliability)
+6. [Logging, Security & Hygiene](#6-logging-security--hygiene)
+7. [Docker Command Cheat Sheet](#7-docker-command-cheat-sheet)
+8. [Essential Linux & Shell (`.sh`) Basics](#8-essential-linux--shell-sh-basics)
 
- 6)Docker isolation - It is a concept that how docker achieves isolation for example even though the container are running on some os there host are different each container have unique PID , ip , cpu , process 
+---
 
-7)Ports - Docker also have ports 8000:8000 , left side is the port of host and right side is container port we use this so that our container can open that port and talk to the request coming from outer port 8000 . for example if we have a django project and in GCP vm we open a tcp port for 8000 and not open one in docker the outer traffic or request will come to GCP 8000 and GCP will redirect it to our container but as our container is 8000 port is closed it wont take the request .
+## 1. Core Concepts (Images, Containers, Isolation, Registries)
 
-This are some concepts that i learned  and there are some extras as well
-Yml file is created for service like postgres , nginx , web , redis so that the service can easily talk in same network rather than making a container for each service.
+### 1.1 Docker Images (Immutable Blueprints & Layers)
+- A **Docker image** is a read-only, immutable template (blueprint) containing your app code, runtime, libraries, and OS dependencies.
+- **Immutable means you cannot edit an existing image.** Every time you change a `Dockerfile` and rebuild, Docker creates a **new** image (leaving old unused images on disk until you prune them).
+- **Layered Architecture:** Almost every instruction in a `Dockerfile` (`FROM`, `RUN`, `COPY`, `ADD`) creates a new read-only layer stacked on top of the previous one:
+  - Because layers are append-only, deleting a big file in a *later* `RUN rm ...` instruction does **not** shrink the earlier layer—that's why cleanup commands should be chained inside the same `RUN` step (or handled with multi-stage builds).
 
-some commands like 
-docker pull image, docker build -t image, docker images , docker rmi image , Docker run image , docker run -d - p<host>, docker run -it image 
+### 1.2 Docker Containers (Running Instances)
+- A **container** is a live, running instance created from an image (like an object created from a class).
+- Each container has a unique **Container ID**, its own isolated filesystem/network/processes, and holds temporary writable data only while it exists.
+- You can spin up **multiple independent containers from the same image**.
+- Stopped containers still occupy disk space until removed (`docker rm` / `docker container prune`).
 
-Docker ps , docker ps -a , docker stop , docker start, docker rm , docker logs, docker exec -it , 
+### 1.3 How Docker Achieves Isolation
+Even though containers share the **same host OS kernel** (unlike Virtual Machines, which boot separate OS kernels), each container feels like its own lightweight machine thanks to two Linux kernel features:
+1. **Namespaces:** Isolate what a container can *see*—its own **PIDs** (process tree), **network stack / IP**, **filesystem mount**, and **hostname**.
+2. **cgroups (Control Groups):** Limit how much **CPU** and **RAM** a container can *use*, preventing one container from starving the host.
 
-docker volume create, docker volume ls, docker run -v volume : container path , docker volume rm name 
+### 1.4 Docker Hub & Container Registries
+- A **registry** is where images are stored, versioned, and shared (like GitHub for container images).
+- **Docker Hub** is the default public registry maintained by Docker (hosting official images like `python`, `postgres`, `nginx`, `redis`, plus community/private repos). Other common production registries include **AWS ECR**, **GCP Artifact Registry**, and **GitHub Container Registry (GHCR)**.
 
-docker network ls , docker network create name , docker run --Network name
+---
 
-docker system prune , docker container prune , docker image prune 
+## 2. Storage: Named Volumes vs. Bind Mounts
 
-docker compose up , docker compose down , docker container logs , docker compose ps, docker compose exec service cmd, docker compose build -no - cache 
+Without external storage, **all data inside a container vanishes** if the container is deleted or recreated. Docker solves this with **Volumes** and **Bind Mounts**.
 
-docker inspect container , docker stats container , docker top container , docker history image.
+| Feature | Named Volume (`my_vol:/var/lib/postgresql/data`) | Bind Mount (`./src:/app`) |
+| :--- | :--- | :--- |
+| **Where it lives** | Managed by Docker inside `/var/lib/docker/volumes/` | Any host path you specify on disk |
+| **Safety** | Safe from accidental host path mistakes; works cleanly across OSes | Risky in prod—easy to break permissions or delete/move host paths |
+| **Best used for** | **Databases** (`postgres`, `redis`), persistent prod uploads | **Local development** (live code hot-reloading without rebuilding) |
 
-i of course dont use and know all commands but thats fine because i will eventually forget them
+```yaml
+services:
+  db:
+    image: postgres:16
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # Named volume (safe for prod)
 
-some other topics like 
-caching - Docker build the container using caching by reading the top to bottom docker file so for making a good docker file we should keep those thigns on top that does not change much else it build everything from where it change to whole file result extra build time 
+  web:
+    build: .
+    volumes:
+      - ./app:/code                              # Bind mount (dev hot-reload only)
 
-multi layer (Not for me as i am currently running it small )-people uses multi layer because they dont want the most light weight image for there use case they first build a image with all libraries and using that image they make a new one for which is very light as it copies dependency from the first one
+volumes:
+  postgres_data:
+```
 
-docker compose up - when we run this command we execute the yml file without this command the yml file wont get executed and it is one of the most important file 
+> **Production rule:** Use **named volumes** (or managed cloud DBs/object storage like S3) in production; avoid bind mounts in prod because host file permissions (`UID`/`GID` mismatches) and missing directories cause hard-to-debug failures.
 
-i also learned about some new linux command like echo: print , ls:listing files , ls -a , ls-l,  cd : change directory , pwd : where am i , MKdir: make directory , rm : remove , cat : view file , touch : open file , 
+---
 
-i also learned about sh files the files with these extension work as cmd or shell we use to run commands that the user have to type use exec -it in a iteractive shell rather we use sh so that it automates that part 
+## 3. Networking & Port Mapping
 
-i also learn about this 
-   env_file:
+### 3.1 Docker Network Drivers
+- **`bridge` (Default & Most Common):** Creates an isolated private virtual network on the host. Containers on the same custom bridge network (such as a `docker-compose.yml` project) talk to each other automatically using their **service name as a DNS hostname** (e.g., `DB_HOST=postgres` or `REDIS_HOST=redis`).
+- **`host`:** Removes network isolation between the container and the host—the container shares the host machine's IP and ports directly (used when you need maximum network performance or host-level access).
+- **`none` / `overlay`:** Niche/advanced (`none` = no network at all; `overlay` = multi-host networking for Docker Swarm).
+
+### 3.2 Port Mapping (`HOST:CONTAINER`)
+Syntax: `-p <host_port>:<container_port>` (left side = host, right side = container).
+
+```bash
+docker run -d -p 8000:8000 my-django-app
+```
+
+**Cloud VM Mental Model (e.g., GCP / AWS EC2):**
+Suppose your Django app listens on port `8000` inside the container, and you open TCP port `8000` in your GCP VM firewall:
+1. External traffic hits `GCP_VM_IP:8000`.
+2. If you **forgot** `-p 8000:8000` in Docker, the VM receives the request, **but nothing forwards it into the container**—the connection fails/refuses.
+3. With `-p 8000:8000` (or Nginx proxying to it), traffic flows cleanly: `Internet -> Cloud Firewall (8000) -> Docker Host (8000) -> Container (8000)`.
+
+> **Security Rule — Never expose internal services to the public internet:**
+> Do **not** add `ports:` for internal services like PostgreSQL (`5432`) or Redis (`6379`) in production `docker-compose.yml`. Your `web` container can still reach `postgres:5432` over the internal Docker bridge network without exposing your database to attackers on the internet!
+
+---
+
+## 4. Dockerfile Mastery
+
+### 4.1 Layer Caching (Order Matters!)
+Docker reads a `Dockerfile` **top to bottom**. Once a layer changes, Docker invalidates the cache and **rebuilds every line below it**.
+
+Put things that rarely change (`requirements.txt`, OS packages) **above** things that change every commit (`COPY . .`):
+
+```dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# 1. Copy ONLY dependencies first (cached unless requirements.txt changes!)
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 2. Copy application code LAST (changes frequently)
+COPY . .
+```
+
+### 4.2 `.dockerignore`
+Works like `.gitignore`—prevents Docker from copying huge or sensitive folders into the build context before `COPY . .` runs. Without it, builds become slow, images bloat, and cache invalidates constantly.
+
+```text
+# .dockerignore
+.git
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.env.*
+node_modules/
+*.log
+```
+
+### 4.3 `ARG` vs `ENV` (Common Source of Bugs & Secret Leaks)
+| Instruction | Available During | Survives Into Running Container? | Use For |
+| :--- | :--- | :---: | :--- |
+| **`ARG`** | `docker build` **only** | No (unless reassigned to `ENV`) | Build flags like `PYTHON_VERSION=3.11` |
+| **`ENV`** | Build **and** Runtime | **Yes** (baked into image metadata!) | Non-secret runtime defaults (`PYTHONDONTWRITEBYTECODE=1`) |
+
+> **Never pass secrets (`DB_PASSWORD`, API keys) via `ARG` or `ENV` in a `Dockerfile`!** Anyone with `docker history` or `docker inspect` can read baked-in `ENV` values (and `ARG` values appear in image layer history). Inject secrets at **runtime** via `env_file` or a secrets manager.
+
+### 4.4 `ENTRYPOINT` vs `CMD`
+- **`ENTRYPOINT`:** The fixed executable that always runs when the container starts.
+- **`CMD`:** Default arguments passed to `ENTRYPOINT` (or the default command if no `ENTRYPOINT` is set), **easily overridden** at `docker run` time.
+
+```dockerfile
+# If you use CMD alone:
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
+# `docker run my-image bash` -> cleanly overrides CMD and opens a bash shell for debugging!
+
+# If you combine ENTRYPOINT + CMD:
+ENTRYPOINT ["python", "manage.py"]
+CMD ["runserver", "0.0.0.0:8000"]
+# `docker run my-image migrate` -> runs `python manage.py migrate`
+```
+
+### 4.5 Exec Form vs. Shell Form (`PID 1` Problem)
+Inside a container, your main process runs as **`PID 1`**. In Linux, `PID 1` has special signal-handling rules (`SIGTERM` for graceful shutdown).
+
+- **Bad (Shell form):** `CMD gunicorn config.wsgi:application`
+  Wraps your app inside `/bin/sh -c "..."`. The shell becomes `PID 1` and often **does not forward `SIGTERM`** to Gunicorn—causing 10-second hangs and ungraceful `SIGKILL` crashes during deploys, plus zombie processes.
+- **Good (Exec form — JSON array):** `CMD ["gunicorn", "config.wsgi:application"]`
+  Runs Gunicorn directly as `PID 1` so `docker stop` triggers a clean, graceful shutdown.
+- **Extra safety:** Run with `docker run --init` (or `init: true` in Compose / `tini`) so `tini` handles signal forwarding and reaps zombie child processes cleanly.
+
+### 4.6 Multi-Stage Builds (Smaller & Safer Prod Images)
+Compile/install heavy build dependencies (`gcc`, `build-essential`) in Stage 1 (`builder`), then copy only the installed packages and app code into a clean Stage 2 image—cutting image size dramatically and reducing attack surface.
+
+```dockerfile
+# Stage 1: Builder
+FROM python:3.11-slim AS builder
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libpq-dev
+COPY requirements.txt .
+RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt
+
+# Stage 2: Final Lightweight Runtime
+FROM python:3.11-slim
+WORKDIR /app
+COPY --from=builder /wheels /wheels
+RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels
+COPY . .
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
+```
+
+---
+
+## 5. Docker Compose & Production Reliability
+
+`docker-compose.yml` defines and connects all services (`web`, `postgres`, `redis`, `nginx`) on a shared bridge network with a single `docker compose up` command.
+
+### 5.1 Production-Ready `docker-compose.yml` Example
+Notice three critical production habits below:
+1. **`env_file` for secrets** (`.env.runtime` injected by Jenkins/CI at deploy time, never committed to Git) + non-secret config in `environment`.
+2. **`healthcheck` + `condition: service_healthy`** instead of plain `depends_on`! Plain `depends_on: postgres` only waits for the container to *start*, **not** for PostgreSQL to finish initializing—causing Django to crash on boot. Docker checks exit codes: **`0` = healthy**, **any non-zero = unhealthy**.
+3. **`restart: unless-stopped`** so containers recover automatically after crashes or server reboots.
+
+```yaml
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - .env.runtime
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # No `ports:` exposed -> only accessible inside Docker network!
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    init: true
+    env_file:
       - .env.runtime
     environment:
-      DB_NAME: protofab
-      DB_USER: chirag
-      DB_PASSWORD: chirag
       DB_HOST: postgres
       DB_PORT: 5432
-
-either you can hard code environment variable and feed docker or you can use env_file -. env.runtime to feed it env on run time meanwhile env stays on jenkins 
-
-
-Never fully trust on depends_on : postgres . becasue depends_upon only checks if the postgres container is up if its up and not initialized it will keep on throwing erorr . for that use health check and docker only understand 0 if postgres return 0 it means its successfull any other number means container is failing 
-Also never open ports for services that doesnt need internet access from outside example redis, it limits the system hacking 
-
-ENTRYPOINT vs CMD (very important)
-
-This decides:
-
-Whether docker run image bash works
-
-Whether commands can be overridden
-
-How containers behave in CI/CD
-
-Mental model
-
-ENTRYPOINT → fixed executable
-
-CMD → default arguments
-
-Bad Dockerfiles cause:
-
-Containers that won’t start
-
-Impossible debugging
-
-2️⃣ Process model (PID 1 problem)
-
-Inside a container:
-
-Your app is PID 1
-
-Signals behave differently
-
-Zombie processes can appear
-
-This matters for:
-
-Graceful shutdown
-
-Gunicorn workers
-
-Zero-downtime deploys
-
-Solution patterns:
-
-exec form of CMD
-
-tini or --init
-
-3️⃣ Healthchecks (critical for real prod)
-
-Containers can be:
-
-“running”
-
-but app is dead
-
-Healthchecks allow:
-
-Nginx to wait
-
-Load balancers to react
-
-Jenkins to detect failure
-
-4️⃣ Restart policies
-
-Why production apps recover automatically:
-
-restart: always
-restart: unless-stopped
-
-
-Without this → manual restarts.
-
-5️⃣ Docker networking debugging
-
-You must know how to debug:
-
-DNS failures
-
-Service name resolution
-
-Port conflicts
-
-Commands:
-
-docker network inspect
-docker exec -it container sh
-ping service_name
-
-🟠 SHOULD-KNOW (Production polish)
-6️⃣ ARG vs ENV
-
-This causes silent bugs.
-
-ARG → build time
-
-ENV → runtime
-
-Wrong usage leaks secrets into images.
-
-7️⃣ .dockerignore
-
-Without it:
-
-Huge images
-
-Slow builds
-
-Cache invalidation
-
-Very important for Django projects.
-
-8️⃣ Bind mount vs volume (deep understanding)
-
-You already know basics, but also know:
-
-When bind mounts break permissions
-
-Why prod should avoid bind mounts
-
-Why dev uses them
-
-9️⃣ Logging strategy
-
-Docker does not manage logs well by default.
-
-You should know:
-
-json-file driver
-
-Log rotation
-
-Why print() is better than files in containers
-
-🟡 NICE-TO-KNOW (later)
-🔹 Multi-stage builds (you partially know)
-
-You don’t need it now, but later:
-
-Smaller images
-
-Faster deploys
-
-Better security
-
-🔹 Docker security basics
-
-Don’t run as root
-
-Read-only filesystem
-
-Minimal base images
-
-This matters in interviews.
-
-🔹 Image scanning
-
-Vulnerabilities
-
-CVEs
-
-Why slim images matter
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  postgres_data:
+```
+
+### 5.2 Automating Startup With `.sh` Entrypoint Scripts
+Instead of manually running `docker exec -it ...` to migrate and collect static files on every deploy, automate it with a shell script (`entrypoint.sh`):
+
+```bash
+#!/bin/sh
+set -e  # Exit immediately if any command fails
+
+python manage.py migrate --noinput
+python manage.py collectstatic --noinput
+
+# `exec` replaces the shell so gunicorn becomes PID 1!
+exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3
+```
+
+---
+
+## 6. Logging, Security & Hygiene
+
+### 6.1 Logging Strategy
+- **Log to `stdout` / `stderr`** (standard `print()` or Python `logging` to console)—do **not** write log files inside the container filesystem (they disappear on container removal or silently fill up the disk).
+- Configure **log rotation** on Docker's `json-file` driver so container logs don't eat all VM disk space:
+  ```yaml
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "10m"
+      max-file: "3"
+  ```
+
+### 6.2 Container Security Basics
+- **Don't run as `root`:** Create and switch to a non-root user in your `Dockerfile`:
+  ```dockerfile
+  RUN useradd --create-home appuser
+  USER appuser
+  ```
+- **Use minimal base images** (`python:3.11-slim` instead of full `python:3.11`—fewer installed OS tools = fewer CVEs/vulnerabilities).
+- **Scan images for CVEs** in CI/CD (e.g., `docker scout cves my-image` or `trivy image my-image`).
+
+---
+
+## 7. Docker Command Cheat Sheet
+
+### Images
+```bash
+docker pull python:3.11-slim          # Download image from registry
+docker build -t myapp:latest .        # Build image from Dockerfile in current dir
+docker images                         # List local images
+docker history myapp:latest           # Inspect layers & sizes
+docker rmi myapp:latest               # Delete an image
+```
+
+### Containers
+```bash
+docker run -d -p 8000:8000 --name web myapp   # Run detached (-d) with port mapping
+docker run -it myapp bash                     # Run interactively with a shell
+docker ps                                     # List running containers
+docker ps -a                                  # List all containers (including stopped)
+docker stop web / docker start web            # Stop / start a container
+docker rm web                                 # Remove a stopped container
+docker logs -f web                            # Stream container logs
+docker exec -it web sh                        # Open shell inside a running container
+```
+
+### Volumes & Networks
+```bash
+docker volume ls                              # List volumes
+docker volume create my_vol                   # Create a named volume
+docker run -v my_vol:/data myapp              # Attach volume to container
+docker volume rm my_vol                       # Remove volume
+
+docker network ls                             # List networks
+docker network create app_net                 # Create custom bridge network
+docker run --network app_net myapp            # Attach container to network
+docker network inspect app_net                # Debug connected containers & DNS/IPs
+```
+
+### Docker Compose
+```bash
+docker compose up -d                          # Build (if needed) and start in background
+docker compose down                           # Stop and remove containers & default network
+docker compose down -v                        # Same as above + DELETE named volumes (careful!)
+docker compose build --no-cache               # Force full rebuild without cache
+docker compose ps                             # Status of compose services
+docker compose logs -f web                    # Tail logs for `web` service
+docker compose exec web python manage.py migrate  # Run one-off command in running service
+```
+
+### Debugging & Cleanup
+```bash
+docker inspect web                            # Full JSON metadata (IP, env, mounts, health)
+docker stats                                  # Live CPU, RAM, network I/O usage
+docker top web                                # Processes running inside container
+docker exec -it web ping postgres             # Test container-to-container DNS resolution
+
+docker container prune                        # Remove all stopped containers
+docker image prune                            # Remove dangling/unused images
+docker system prune                           # Clean stopped containers, unused networks, dangling images
+```
+
+---
+
+## 8. Essential Linux & Shell (`.sh`) Basics
+
+Handy commands when working inside containers (`docker exec -it ... sh`) or writing deployment scripts:
+
+| Command | Purpose | Common Example |
+| :--- | :--- | :--- |
+| `pwd` | Print current working directory | `pwd` |
+| `ls` | List files (`-a` shows hidden like `.env`, `-l` shows permissions/sizes) | `ls -la` |
+| `cd` | Change directory | `cd /app` |
+| `mkdir` | Create directory (`-p` creates nested parents) | `mkdir -p logs/app` |
+| `touch` | Create an empty file (or update its timestamp) | `touch .env.runtime` |
+| `cat` | Print file contents to terminal | `cat .env.runtime` |
+| `echo` | Print text or write to a file | `echo "DEBUG=False" > .env` |
+| `rm` | Remove files (`-rf` removes folders recursively—use carefully!) | `rm -rf __pycache__` |
+| `chmod +x` | Make a `.sh` script executable | `chmod +x entrypoint.sh` |
